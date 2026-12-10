@@ -1,0 +1,90 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+.controls .field {
+  margin-bottom: 0;
+  flex: 1 1 160px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.summary dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.freeRow td {
+  color: var(--color-muted);
+}
+
+.blockLine {
+  display: block;
+}
+
+.signatures {
+  display: none;
+}
+
+@media print {
+  .signatures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-top: 3rem;
+  }
+
+  .signatures div {
+    border-top: 1px solid #000;
+    padding-top: 0.25rem;
+    font-size: 9pt;
+  }
+}
+
+/* Narrow screens: every day becomes a small block, so nothing scrolls sideways (N02). */
+@media screen and (max-width: 599px) {
+  .monthTable thead {
+    display: none;
+  }
+
+  .monthTable tr {
+    display: block;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .monthTable td {
+    display: block;
+    border: none;
+    padding: 0.1rem 0;
+  }
+
+  .monthTable td:global(.number) {
+    display: inline-block;
+    margin-right: 0.9rem;
+    text-align: left;
+  }
+
+  .monthTable td:global(.number):empty {
+    display: none;
+  }
+
+  .monthTable td:global(.number)::before {
+    content: attr(data-label) ' ';
+    color: var(--color-muted);
+  }
+}

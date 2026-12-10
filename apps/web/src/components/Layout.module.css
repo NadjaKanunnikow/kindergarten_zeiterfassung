@@ -1,0 +1,68 @@
+.header {
+  background: var(--color-sun);
+  color: #1f1300;
+}
+
+.headerInner {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.brand {
+  font-weight: 700;
+}
+
+.userLine {
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.logout {
+  background: transparent;
+  border: 1px solid #1f1300;
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav {
+  background: #fff;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.navInner {
+  max-width: 880px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.navLink {
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.navLinkActive {
+  background: var(--color-warning);
+  color: var(--color-sun-dark);
+}
+
+.main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 1rem;
+}

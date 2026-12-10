@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+.vite/
+
+# Database with real working times (never commit, also not the backups)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Secrets: only the example file belongs in git
+.env
+.env.*
+!.env.example
+
+# Tests
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local Claude Code settings (personal, not for the team)
+.claude/settings.local.json
