@@ -73,4 +73,12 @@ export interface PersonData {
 export interface Actor {
   id: number;
   role: Role;
+  /** The team of the user, or null without a team. */
+  teamId: number | null;
+}
+
+/** The person whose times are read. Only id and team matter for the permission check. */
+export interface ReadTarget {
+  id: number;
+  teamId: number | null;
 }

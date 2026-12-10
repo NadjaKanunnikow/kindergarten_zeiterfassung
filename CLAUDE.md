@@ -147,11 +147,13 @@ Pro Tag über alle Zeitblöcke (Zeit am Kind, VZ, Überstunden, Fortbildung):
 ### Rollen (F05)
 | Rolle | Darf |
 |---|---|
-| `ADMIN` (Leitung) | Mitarbeiter anlegen, Arbeitszeitmodelle, Betriebsferien, Nachtragsfrist, Sicherung, alles lesen |
-| `TEAMLEITUNG` | alle Zeiten lesen, Teamübersicht |
+| `ADMIN` (Leitung) | Mitarbeiter anlegen, Teams anlegen und Personen zuordnen, Arbeitszeitmodelle, Betriebsferien, Nachtragsfrist, Sicherung, alles lesen |
+| `TEAMLEITUNG` | Zeiten des **eigenen Teams** lesen, Teamübersicht des eigenen Teams |
 | `MITARBEITER` | nur eigene Zeiten lesen und bearbeiten |
 
 Leitung/Teamleitung ändern **keine** Zeiteinträge anderer (Annahme Q7). Ausnahme: Die Zeit am Kind legt nur die Leitung fest und passt sie pro Person und Tag an; Mitarbeiter können sie nicht selbst ändern. Die Leitung trägt ihre eigenen Zeiten wie alle ein.
+Teams: Die Leitung legt Teams an und ordnet jede Person **höchstens einem** Team zu. Ein Team kann eine oder mehrere
+Teamleitungen haben (Personen mit Rolle `TEAMLEITUNG` in diesem Team). Eine Teamleitung ohne Team sieht nur sich selbst.
 Rechte werden **im Server** geprüft (Middleware), nicht nur im Frontend versteckt.
 
 ### Löschung (F06)
@@ -168,8 +170,14 @@ CREATE TABLE users (
   display_name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('ADMIN','TEAMLEITUNG','MITARBEITER')),
   job_title TEXT,                         -- z. B. Gruppenleitung, Zweitkraft
+  team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,  -- höchstens ein Team
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE teams (                      -- von der Leitung angelegt
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE
 );
 
 -- Arbeitszeitmodell mit "gültig ab", damit alte Monate unverändert bleiben
@@ -233,7 +241,8 @@ Feiertage werden **berechnet** (core/holidays.ts), nicht gespeichert:
 Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3. Oktober, Reformationstag (31.10.), 25./26. Dezember.
 
 ### Seed (`npm run seed`, nur erfundene Daten)
-- „Frau Leitung“ (ADMIN), „Tina Team“ (TEAMLEITUNG). Angemeldet wird mit dem Namen.
+- „Frau Leitung“ (ADMIN, kein Team), „Tina Team“ (TEAMLEITUNG). Angemeldet wird mit dem Namen.
+- Team „Sonnengruppe“ mit Tina Team, Anna Test und Ben Beispiel.
 - „Anna Test“, MITARBEITER, Mo–Fr 8:00–13:00, VZ 120 Min., 30 Urlaubstage
 - „Ben Beispiel“, MITARBEITER, Mo 8–17, Di 14–17, Mi 8–17, Do 14–17, VZ 240 Min.
 - Demo-Passwort für alle Konten steht nur in `seed.ts` und in der README, nicht hier.
@@ -247,13 +256,15 @@ Neujahr, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, 3.
 | GET `/me/month?month=YYYY-MM` | alle | Monatsnachweis-Daten |
 | POST/PUT/DELETE `/me/entries[/:id]` | alle | eigene Zeitblöcke (Frist + Validierung) |
 | POST/DELETE `/me/absences[/:id]` | alle | eigene Abwesenheiten |
-| GET `/users`, POST `/users`, PUT `/users/:id` | ADMIN | Mitarbeiter verwalten |
+| GET `/users` | ADMIN, TEAMLEITUNG | Personen, die man lesen darf |
+| POST `/users`, PUT `/users/:id` | ADMIN | Mitarbeiter verwalten, inkl. Team (`teamId`) |
+| GET/POST/PUT/DELETE `/teams[/:id]` | ADMIN | Teams verwalten |
 | POST `/users/:id/work-models` | ADMIN | Arbeitszeitmodell mit gültig ab |
 | GET/POST/PUT/DELETE `/users/:id/entries[/:entryId]` | ADMIN | Zeit am Kind einer Person anpassen (nur Art KIND_ANPASSUNG) |
-| GET `/users/:id/week`, `/users/:id/month` | ADMIN, TEAMLEITUNG | lesen |
+| GET `/users/:id/week`, `/users/:id/month` | ADMIN, TEAMLEITUNG (nur eigenes Team) | lesen |
 | GET/POST/DELETE `/closures` | ADMIN (GET alle) | Betriebsferien |
 | GET/PUT `/settings` | ADMIN | Nachtragsfrist |
-| GET `/team/absences?from=&to=` | ADMIN, TEAMLEITUNG | Teamübersicht (F14, Kann) |
+| GET `/team/absences?from=&to=` | ADMIN, TEAMLEITUNG (nur eigenes Team) | Teamübersicht (F14, Kann) |
 | GET `/backup` | ADMIN | Datei-Download der SQLite-DB (N07, Soll) |
 
 ## 6. Seiten (Frontend)
@@ -332,6 +343,7 @@ Bedienung per Tastenhandy, elektronische Unterschrift.
 |---|---|---|
 | Übertrag in den Folgemonat | Wird umgesetzt (Muss): Monatsnachweis zeigt Übertrag Vormonat und neuen Stand, läuft über den Jahreswechsel weiter | Kunde will es ausdrücklich („ob er im Plus oder Minus ist“, „Übertrag wird genau berechnet“) |
 | „Leitung“ in F04 | = Rolle `ADMIN` | Leitung pflegt Mitarbeiter und Dienstpläne |
+| Teams | Leitung legt Teams an, jede Person in höchstens einem Team, ein Team kann mehrere Teamleitungen haben. Teamleitung liest nur das eigene Team, Leitung liest alle | Kundenwunsch (12/2026) |
 | Träger | Kein eigenes Konto; bekommt bei Bedarf den ausgedruckten Monatsnachweis | F05 nennt nur drei Rollen; weniger Konten = weniger Datenschutzrisiko |
 | Löschung (F06) | Automatisch nach 2 Jahren, ohne Bestätigung | F06 sagt automatisch; ArbZG § 16 verlangt mind. 2 Jahre |
 | Rest beim Teilen der Tagesarbeitszeit | Abrunden auf ganze Minuten | Einfach, nachvollziehbar; Abweichung höchstens wenige Minuten pro Woche |
@@ -375,7 +387,7 @@ Jeder Test bekommt die ID im Namen, z. B. `it('T4b: 8:00–15:00 → 6:30 (30 Mi
 | T15 | F17, F18 | Frist 10.; am 05.11. Nachtrag für 28.10. 17–18 | erlaubt, Oktober +1:00 | core |
 | T16 | F17, F18 | gleiche Frist; am 11.11. für 28.10.; Frist 0 | abgelehnt mit Hinweis; bei 0 erlaubt | core |
 | T17 | F17 | Eintrag 15–16 → 15–16:30 | Wochensaldo sofort +0:30 | core |
-| T18 | F05 | Anna liest Ben; Teamleitung liest alle; Teamleitung ändert Annas Eintrag; Anna legt Mitarbeiter an | nein; ja; nein; nein (`canRead`/`canEdit`) | core |
+| T18 | F05 | Anna liest Ben; Teamleitung liest Person im eigenen Team / in anderem Team; Teamleitung ändert Annas Eintrag; Anna legt Mitarbeiter an | nein; ja / nein; nein; nein (`canRead`/`canEdit`) | core + server |
 | T19 | F06 | today = 01.12.2026; Einträge 30.11.2024 und 02.12.2024 | erster gelöscht, zweiter bleibt | core + server |
 | T20 | F20 | Anna November: Übertrag Oktober +3:15, 20 Arbeitstage, Ist 106:30 | Soll 108:00, Monat −1:30, neuer Stand +1:45 | core + web |
 | T20b | F20 | Stand Ende Dezember +12:30 | Übertrag Januar +12:30 | core |

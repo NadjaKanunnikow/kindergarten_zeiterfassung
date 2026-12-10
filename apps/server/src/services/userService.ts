@@ -4,6 +4,7 @@ import type { Db } from '../db/connection';
 import { badRequest, notFound } from '../errors';
 import { findUserById, insertUser, nameExists, updatePasswordHash, updateUser, type User } from '../repo/users';
 import { listWorkModels, saveWorkModel } from '../repo/workModels';
+import { assertTeamExists } from './teamService';
 
 function assertNameIsFree(db: Db, name: string, exceptUserId?: number): void {
   if (nameExists(db, name, exceptUserId)) {
@@ -19,11 +20,13 @@ export function createUser(db: Db, rawInput: unknown): User {
   }
   const input = parsed.data;
   assertNameIsFree(db, input.displayName);
+  assertTeamExists(db, input.teamId);
   const id = insertUser(db, {
     passwordHash: hashPassword(input.password),
     displayName: input.displayName,
     role: input.role,
     jobTitle: input.jobTitle ?? null,
+    teamId: input.teamId ?? null,
   });
   return findUserById(db, id) as User;
 }
@@ -39,7 +42,14 @@ export function changeUser(db: Db, userId: number, rawInput: unknown): User {
   }
   const input = parsed.data;
   assertNameIsFree(db, input.displayName, userId);
-  updateUser(db, userId, { displayName: input.displayName, role: input.role, jobTitle: input.jobTitle ?? null, active: input.active });
+  assertTeamExists(db, input.teamId);
+  updateUser(db, userId, {
+    displayName: input.displayName,
+    role: input.role,
+    jobTitle: input.jobTitle ?? null,
+    teamId: input.teamId ?? null,
+    active: input.active,
+  });
   if (input.password) {
     updatePasswordHash(db, userId, hashPassword(input.password));
   }

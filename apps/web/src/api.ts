@@ -11,6 +11,7 @@ import type {
   Role,
   StaffPlanLine,
   TeamAbsence,
+  TeamInput,
   UserCreateInput,
   UserUpdateInput,
   VacationOverview,
@@ -25,7 +26,15 @@ export interface User {
   displayName: string;
   role: Role;
   jobTitle: string | null;
+  /** The team of the user, or null without a team. */
+  teamId: number | null;
   active: boolean;
+}
+
+/** A team as the server returns it. */
+export interface Team {
+  id: number;
+  name: string;
 }
 
 /** An absence as the server returns it. */
@@ -124,6 +133,11 @@ export const api = {
   createUser: (input: UserCreateInput) => request<User>('POST', '/users', input),
   updateUser: (id: number, input: UserUpdateInput) => request<User>('PUT', `/users/${id}`, input),
   addWorkModel: (id: number, input: WorkModelInput) => request<WorkModel[]>('POST', `/users/${id}/work-models`, input),
+
+  teams: () => request<Team[]>('GET', '/teams'),
+  createTeam: (input: TeamInput) => request<Team>('POST', '/teams', input),
+  renameTeam: (id: number, input: TeamInput) => request<Team>('PUT', `/teams/${id}`, input),
+  deleteTeam: (id: number) => request<Team[]>('DELETE', `/teams/${id}`),
 
   closures: () => request<Closure[]>('GET', '/closures'),
   createClosure: (input: ClosureInput) => request<{ closures: Closure[]; hiddenEntries: HiddenEntriesLine[] }>('POST', '/closures', input),

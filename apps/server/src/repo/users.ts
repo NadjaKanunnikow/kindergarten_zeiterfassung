@@ -10,6 +10,8 @@ export interface User {
   displayName: string;
   role: Role;
   jobTitle: string | null;
+  /** The team of the user, or null without a team. */
+  teamId: number | null;
   active: boolean;
 }
 
@@ -20,6 +22,7 @@ interface UserRow {
   display_name: string;
   role: Role;
   job_title: string | null;
+  team_id: number | null;
   active: number;
 }
 
@@ -29,6 +32,7 @@ function mapToUser(row: UserRow): User {
     displayName: row.display_name,
     role: row.role,
     jobTitle: row.job_title,
+    teamId: row.team_id,
     active: row.active === 1,
   };
 }
@@ -39,23 +43,29 @@ export interface NewUser {
   displayName: string;
   role: Role;
   jobTitle?: string | null;
+  teamId?: number | null;
 }
 
 /** Inserts a user and returns the new id. The login name is the display name. */
 export function insertUser(db: Db, user: NewUser): number {
   const result = db
-    .prepare('INSERT INTO users (username, password_hash, display_name, role, job_title) VALUES (?, ?, ?, ?, ?)')
-    .run(user.displayName, user.passwordHash, user.displayName, user.role, user.jobTitle ?? null);
+    .prepare('INSERT INTO users (username, password_hash, display_name, role, job_title, team_id) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(user.displayName, user.passwordHash, user.displayName, user.role, user.jobTitle ?? null, user.teamId ?? null);
   return Number(result.lastInsertRowid);
 }
 
-/** Changes name, role, job title and active flag of a user. The login name follows the display name. */
-export function updateUser(db: Db, id: number, changes: { displayName: string; role: Role; jobTitle: string | null; active: boolean }): void {
-  db.prepare('UPDATE users SET username = ?, display_name = ?, role = ?, job_title = ?, active = ? WHERE id = ?').run(
+/** Changes name, role, job title, team and active flag of a user. The login name follows the display name. */
+export function updateUser(
+  db: Db,
+  id: number,
+  changes: { displayName: string; role: Role; jobTitle: string | null; teamId: number | null; active: boolean },
+): void {
+  db.prepare('UPDATE users SET username = ?, display_name = ?, role = ?, job_title = ?, team_id = ?, active = ? WHERE id = ?').run(
     changes.displayName,
     changes.displayName,
     changes.role,
     changes.jobTitle,
+    changes.teamId,
     changes.active ? 1 : 0,
     id,
   );

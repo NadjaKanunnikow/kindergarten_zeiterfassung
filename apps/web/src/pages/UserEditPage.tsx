@@ -17,7 +17,7 @@ import {
 } from '@kita/core';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, type User } from '../api';
+import { api, type Team, type User } from '../api';
 import { PasswordInput } from '../components/PasswordInput';
 import { SaveMessage, type SaveResult } from '../components/SaveMessage';
 import { TimeInput, toTimeText } from '../components/TimeInput';
@@ -78,9 +78,18 @@ function UserEditForm({ id }: { id: string | undefined }) {
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<Role>('MITARBEITER');
   const [jobTitle, setJobTitle] = useState('');
+  const [teamId, setTeamId] = useState<number | null>(null);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [active, setActive] = useState(true);
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<SaveResult | null>(null);
+
+  useEffect(() => {
+    api
+      .teams()
+      .then(setTeams)
+      .catch((loadError: unknown) => setMessage({ text: loadError instanceof Error ? loadError.message : 'Teams konnten nicht geladen werden.', error: true }));
+  }, []);
 
   useEffect(() => {
     if (userId === undefined) {
@@ -94,6 +103,7 @@ function UserEditForm({ id }: { id: string | undefined }) {
         setDisplayName(loaded.user.displayName);
         setRole(loaded.user.role);
         setJobTitle(loaded.user.jobTitle ?? '');
+        setTeamId(loaded.user.teamId);
         setActive(loaded.user.active);
       })
       .catch((loadError: unknown) => setMessage({ text: loadError instanceof Error ? loadError.message : 'Laden fehlgeschlagen.', error: true }));
@@ -103,7 +113,7 @@ function UserEditForm({ id }: { id: string | undefined }) {
     event.preventDefault();
     try {
       if (isNew) {
-        const parsed = userCreateSchema.safeParse({ displayName, role, jobTitle: jobTitle || null, password });
+        const parsed = userCreateSchema.safeParse({ displayName, role, jobTitle: jobTitle || null, teamId, password });
         if (!parsed.success) {
           setMessage({ text: firstErrorMessage(parsed.error), error: true });
           return;
@@ -112,7 +122,7 @@ function UserEditForm({ id }: { id: string | undefined }) {
         navigate(`/leitung/person/${created.id}`, { replace: true });
         return;
       }
-      const parsed = userUpdateSchema.safeParse({ displayName, role, jobTitle: jobTitle || null, active, password: password || null });
+      const parsed = userUpdateSchema.safeParse({ displayName, role, jobTitle: jobTitle || null, teamId, active, password: password || null });
       if (!parsed.success) {
         setMessage({ text: firstErrorMessage(parsed.error), error: true });
         return;
@@ -146,6 +156,17 @@ function UserEditForm({ id }: { id: string | undefined }) {
             {ROLES.map((option) => (
               <option key={option} value={option}>
                 {ROLE_LABELS[option]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Team</span>
+          <select value={teamId ?? ''} onChange={(event) => setTeamId(event.target.value === '' ? null : Number(event.target.value))}>
+            <option value="">kein Team</option>
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
               </option>
             ))}
           </select>

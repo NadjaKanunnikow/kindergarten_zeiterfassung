@@ -41,7 +41,7 @@ describe('backup (N07)', () => {
     const anna = actorOf(db, 'Anna Test');
     insertEntry(db, anna.id, { date: '2026-11-16', kind: 'VERFUEGUNGSZEIT', startMin: at(15), endMin: at(16), category: 'Einkauf' }, anna.id, '2026-11-16T15:00:00.000Z');
     db.prepare("INSERT INTO closures (start_date, end_date, label) VALUES ('2026-07-20', '2026-07-31', 'Sommer')").run();
-    const tables = ['users', 'work_models', 'work_model_blocks', 'entries', 'absences', 'closures', 'settings', 'entry_history'];
+    const tables = ['teams', 'users', 'work_models', 'work_model_blocks', 'entries', 'absences', 'closures', 'settings', 'entry_history'];
 
     // Act
     const backup = new Database(createBackup(db));

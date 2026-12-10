@@ -8,11 +8,13 @@ import { backupFileName, createBackup } from '../jobs/backup';
 import { deleteClosure, insertClosure, listClosures } from '../repo/closures';
 import { findEntryById } from '../repo/entries';
 import { getDeadlineDay, setDeadlineDay } from '../repo/settings';
-import { findUserById, listUsers } from '../repo/users';
+import { listTeams } from '../repo/teams';
+import { findUserById } from '../repo/users';
 import { listWorkModels } from '../repo/workModels';
 import { changeEntry, createEntry, removeEntry, type ChangeClock } from '../services/timeService';
+import { changeTeam, createTeam, removeTeam } from '../services/teamService';
 import { addWorkModel, changeUser, createUser } from '../services/userService';
-import { buildHiddenEntries, buildMonthView, buildVacationView, buildWeekView } from '../services/viewService';
+import { assertCanRead, buildHiddenEntries, buildMonthView, buildVacationView, buildWeekView, listReadableUsers } from '../services/viewService';
 
 function changeClock(): ChangeClock {
   return { today: todayIso(), now: nowIso() };
@@ -22,10 +24,10 @@ function changeClock(): ChangeClock {
 export function adminRoutes(db: Db): Router {
   const router = Router();
   const adminOnly = requireRole('ADMIN');
-  const canReadAll = requireRole('ADMIN', 'TEAMLEITUNG');
+  const canReadOthers = requireRole('ADMIN', 'TEAMLEITUNG');
 
-  router.get('/users', canReadAll, (_request, response) => {
-    response.json(listUsers(db));
+  router.get('/users', canReadOthers, (request, response) => {
+    response.json(listReadableUsers(db, currentUser(request)));
   });
 
   router.get('/users/:id', adminOnly, (request, response) => {
@@ -70,16 +72,36 @@ export function adminRoutes(db: Db): Router {
     response.json({ ok: true });
   });
 
-  router.get('/users/:id/week', canReadAll, (request, response) => {
+  router.get('/users/:id/week', canReadOthers, (request, response) => {
+    assertCanRead(db, currentUser(request), Number(request.params.id));
     response.json(buildWeekView(db, Number(request.params.id), request.query.date, todayIso()));
   });
 
-  router.get('/users/:id/month', canReadAll, (request, response) => {
+  router.get('/users/:id/month', canReadOthers, (request, response) => {
+    assertCanRead(db, currentUser(request), Number(request.params.id));
     response.json(buildMonthView(db, Number(request.params.id), request.query.month, todayIso()));
   });
 
-  router.get('/users/:id/vacation', canReadAll, (request, response) => {
+  router.get('/users/:id/vacation', canReadOthers, (request, response) => {
+    assertCanRead(db, currentUser(request), Number(request.params.id));
     response.json(buildVacationView(db, Number(request.params.id), request.query.year, todayIso()));
+  });
+
+  router.get('/teams', adminOnly, (_request, response) => {
+    response.json(listTeams(db));
+  });
+
+  router.post('/teams', adminOnly, (request, response) => {
+    response.status(201).json(createTeam(db, request.body));
+  });
+
+  router.put('/teams/:id', adminOnly, (request, response) => {
+    response.json(changeTeam(db, Number(request.params.id), request.body));
+  });
+
+  router.delete('/teams/:id', adminOnly, (request, response) => {
+    removeTeam(db, Number(request.params.id));
+    response.json(listTeams(db));
   });
 
   router.get('/closures', (_request, response) => {

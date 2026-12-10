@@ -1,5 +1,6 @@
 import {
   buildMonthReport,
+  canRead,
   computeBalanceUntil,
   computeWeek,
   entriesHiddenByClosures,
@@ -8,6 +9,7 @@ import {
   staffPlan,
   teamAbsences,
   vacationOverview,
+  type Actor,
   type HiddenEntriesLine,
   type MonthResult,
   type StaffPlanLine,
@@ -17,11 +19,11 @@ import {
   type WeekResult,
 } from '@kita/core';
 import type { Db } from '../db/connection';
-import { badRequest, notFound } from '../errors';
+import { badRequest, forbidden, notFound } from '../errors';
 import { listAbsences, type StoredAbsence } from '../repo/absences';
 import { loadPersonData } from '../repo/personData';
 import { getDeadlineDay } from '../repo/settings';
-import { findUserById, listActiveUsers, type User } from '../repo/users';
+import { findUserById, listActiveUsers, listUsers, type User } from '../repo/users';
 
 /** Everything the page "Meine Woche" shows. */
 export interface WeekView {
@@ -54,6 +56,19 @@ function loadUser(db: Db, userId: number): User {
     throw notFound('Die Person wurde nicht gefunden.');
   }
   return user;
+}
+
+/** Throws 404 for an unknown user and 403 when the actor may not read the user's times. */
+export function assertCanRead(db: Db, actor: Actor, userId: number): void {
+  const target = loadUser(db, userId);
+  if (!canRead(actor, target)) {
+    throw forbidden();
+  }
+}
+
+/** All users whose times the actor may read, sorted by name. */
+export function listReadableUsers(db: Db, actor: Actor): User[] {
+  return listUsers(db).filter((user) => canRead(actor, user));
 }
 
 function requireDate(value: unknown, fallback: string): string {
@@ -101,15 +116,20 @@ export function buildVacationView(db: Db, userId: number, rawYear: unknown, toda
   return vacationOverview(loadPersonData(db, userId), year);
 }
 
-function loadTeamMembers(db: Db): TeamMember[] {
-  return listActiveUsers(db).map((user) => ({ userId: user.id, displayName: user.displayName, data: loadPersonData(db, user.id) }));
+function loadTeamMembers(db: Db, actor?: Actor): TeamMember[] {
+  return listVisibleActiveUsers(db, actor).map((user) => ({ userId: user.id, displayName: user.displayName, data: loadPersonData(db, user.id) }));
 }
 
-/** Absences of all active people in a date range (F14). */
-export function buildTeamAbsences(db: Db, rawFrom: unknown, rawTo: unknown, today: string): TeamAbsence[] {
+function listVisibleActiveUsers(db: Db, actor?: Actor): User[] {
+  const users = listActiveUsers(db);
+  return actor === undefined ? users : users.filter((user) => canRead(actor, user));
+}
+
+/** Absences of the active people the actor may read, in a date range (F14). */
+export function buildTeamAbsences(db: Db, actor: Actor, rawFrom: unknown, rawTo: unknown, today: string): TeamAbsence[] {
   const fromDate = requireDate(rawFrom, today);
   const toDate = requireDate(rawTo, fromDate);
-  return teamAbsences(loadTeamMembers(db), fromDate, toDate);
+  return teamAbsences(loadTeamMembers(db, actor), fromDate, toDate);
 }
 
 /** Entered times of active people that a closure between the dates hides (F11). */
@@ -117,14 +137,14 @@ export function buildHiddenEntries(db: Db, fromDate: string, toDate: string): Hi
   return entriesHiddenByClosures(loadTeamMembers(db), fromDate, toDate);
 }
 
-/** Staff plan of one day (F24). */
-export function buildStaffPlan(db: Db, rawDate: unknown, today: string): StaffPlanLine[] {
-  return staffPlan(loadTeamMembers(db), requireDate(rawDate, today));
+/** Staff plan of one day for the people the actor may read (F24). */
+export function buildStaffPlan(db: Db, actor: Actor, rawDate: unknown, today: string): StaffPlanLine[] {
+  return staffPlan(loadTeamMembers(db, actor), requireDate(rawDate, today));
 }
 
-/** Current balance of every active person, with the +40 hours hint (F22). */
-export function buildBalanceOverview(db: Db, today: string): BalanceLine[] {
-  return listActiveUsers(db).map((user) => {
+/** Current balance of every active person the actor may read, with the +40 hours hint (F22). */
+export function buildBalanceOverview(db: Db, actor: Actor, today: string): BalanceLine[] {
+  return listVisibleActiveUsers(db, actor).map((user) => {
     const balanceTodayMinutes = computeBalanceUntil(loadPersonData(db, user.id), today);
     return { user, balanceTodayMinutes, overtimeHint: needsOvertimeHint(balanceTodayMinutes) };
   });

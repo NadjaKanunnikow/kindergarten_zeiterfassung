@@ -1,17 +1,28 @@
-import { closureInputSchema, DEFAULT_RETENTION_MONTHS, firstErrorMessage, formatDateGerman, retentionCutoff, ROLE_LABELS, type HiddenEntriesLine } from '@kita/core';
+import {
+  closureInputSchema,
+  DEFAULT_RETENTION_MONTHS,
+  firstErrorMessage,
+  formatDateGerman,
+  retentionCutoff,
+  ROLE_LABELS,
+  teamInputSchema,
+  type HiddenEntriesLine,
+} from '@kita/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, type Team } from '../api';
 import { SaveMessage, type SaveResult } from '../components/SaveMessage';
 import { todayIso } from '../dates';
 import { useLoad } from '../useLoad';
 
-/** Management page: people, company closures, deadline and backup (F04, F11, F18, N07). */
+/** Management page: people, teams, company closures, deadline and backup (F04, F05, F11, F18, N07). */
 export function AdminPage() {
+  const teams = useLoad(() => api.teams(), []);
   return (
     <>
       <h1>Leitung</h1>
-      <UsersSection />
+      <UsersSection teams={teams.data ?? []} />
+      <TeamsSection teams={teams.data ?? []} error={teams.error} onChanged={teams.reload} />
       <ClosuresSection />
       <SettingsSection />
       <section className="card">
@@ -32,8 +43,9 @@ export function AdminPage() {
   );
 }
 
-function UsersSection() {
+function UsersSection({ teams }: { teams: Team[] }) {
   const users = useLoad(() => api.users(), []);
+  const teamNames = new Map(teams.map((team) => [team.id, team.name]));
   return (
     <section className="card">
       <h2 style={{ marginTop: 0 }}>Mitarbeitende</h2>
@@ -42,7 +54,7 @@ function UsersSection() {
         <thead>
           <tr>
             <th>Name</th>
-            <th>Rolle</th>
+            <th>Rolle, Team</th>
             <th />
           </tr>
         </thead>
@@ -54,7 +66,10 @@ function UsersSection() {
                 {!user.active && <span className="muted"> (inaktiv)</span>}
                 <div className="muted">{user.jobTitle}</div>
               </td>
-              <td>{ROLE_LABELS[user.role]}</td>
+              <td>
+                {ROLE_LABELS[user.role]}
+                <div className="muted">{user.teamId === null ? 'kein Team' : teamNames.get(user.teamId)}</div>
+              </td>
               <td className="number">
                 <div style={{ display: 'grid', gap: '0.2rem', justifyItems: 'end' }}>
                   <Link to={`/?person=${user.id}`}>Woche</Link>
@@ -71,6 +86,101 @@ function UsersSection() {
           + Person anlegen
         </Link>
       </div>
+    </section>
+  );
+}
+
+interface TeamsSectionProps {
+  teams: Team[];
+  error: string | null;
+  onChanged: () => void;
+}
+
+function TeamsSection({ teams, error: loadError, onChanged }: TeamsSectionProps) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  function showError(caught: unknown, fallback: string) {
+    setError(caught instanceof Error ? caught.message : fallback);
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const parsed = teamInputSchema.safeParse({ name });
+    if (!parsed.success) {
+      setError(firstErrorMessage(parsed.error));
+      return;
+    }
+    try {
+      await api.createTeam(parsed.data);
+      setError(null);
+      setName('');
+      onChanged();
+    } catch (saveError) {
+      showError(saveError, 'Speichern fehlgeschlagen.');
+    }
+  }
+
+  async function handleRename(team: Team) {
+    const newName = window.prompt('Neuer Name für das Team:', team.name);
+    if (newName === null || newName.trim() === team.name) {
+      return;
+    }
+    try {
+      await api.renameTeam(team.id, { name: newName });
+      setError(null);
+      onChanged();
+    } catch (saveError) {
+      showError(saveError, 'Umbenennen fehlgeschlagen.');
+    }
+  }
+
+  async function handleDelete(team: Team) {
+    if (!window.confirm(`Team „${team.name}“ wirklich löschen? Die Personen bleiben erhalten und haben danach kein Team.`)) {
+      return;
+    }
+    try {
+      await api.deleteTeam(team.id);
+      setError(null);
+      onChanged();
+    } catch (deleteError) {
+      showError(deleteError, 'Löschen fehlgeschlagen.');
+    }
+  }
+
+  const smallButton = { minHeight: 32, padding: '0.1rem 0.5rem' };
+  return (
+    <section className="card">
+      <h2 style={{ marginTop: 0 }}>Teams</h2>
+      <p className="muted">
+        Jede Person gehört zu höchstens einem Team. Das Team wählst du beim Bearbeiten der Person. Eine Teamleitung sieht nur die Zeiten
+        ihres Teams.
+      </p>
+      {loadError && <div className="message message-error">{loadError}</div>}
+      <ul>
+        {teams.map((team) => (
+          <li key={team.id}>
+            {team.name}{' '}
+            <button type="button" className="button" style={smallButton} onClick={() => void handleRename(team)}>
+              Umbenennen
+            </button>{' '}
+            <button type="button" className="button button-danger" style={smallButton} onClick={() => void handleDelete(team)}>
+              Löschen
+            </button>
+          </li>
+        ))}
+        {teams.length === 0 && <li className="muted">Noch keine Teams angelegt.</li>}
+      </ul>
+      <form onSubmit={handleSubmit} noValidate>
+        {error && <div className="message message-error">{error}</div>}
+        <label className="field">
+          <span>Name des neuen Teams</span>
+          <input value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
+        <button type="submit" className="button button-primary">
+          Team anlegen
+        </button>
+      </form>
     </section>
   );
 }

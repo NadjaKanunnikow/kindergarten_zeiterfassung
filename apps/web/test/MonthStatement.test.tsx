@@ -28,7 +28,7 @@ describe('MonthStatement', () => {
       '2025-11',
       195,
     );
-    const view: MonthView = { user: { id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: 'Zweitkraft', active: true }, month };
+    const view: MonthView = { user: { id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: 'Zweitkraft', teamId: null, active: true }, month };
 
     // Act
     render(<MonthStatement view={view} />);

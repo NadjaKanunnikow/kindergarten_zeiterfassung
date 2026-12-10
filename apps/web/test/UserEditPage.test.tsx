@@ -9,7 +9,7 @@ vi.mock('../src/api', async (importOriginal) => {
   const original = await importOriginal<typeof import('../src/api')>();
   return {
     ...original,
-    api: { createUser: vi.fn(), user: vi.fn(), updateUser: vi.fn(), addWorkModel: vi.fn() },
+    api: { createUser: vi.fn(), user: vi.fn(), updateUser: vi.fn(), addWorkModel: vi.fn(), teams: vi.fn().mockResolvedValue([{ id: 1, name: 'Sonnengruppe' }]) },
   };
 });
 
@@ -31,9 +31,9 @@ describe('UserEditPage', () => {
     const user = userEvent.setup();
     vi.mocked(api.createUser)
       .mockRejectedValueOnce(new ApiError(400, 'Den Namen „Anna Test“ gibt es schon.'))
-      .mockResolvedValueOnce({ id: 6, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, active: true });
+      .mockResolvedValueOnce({ id: 6, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, teamId: null, active: true });
     vi.mocked(api.user).mockResolvedValue({
-      user: { id: 6, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, active: true },
+      user: { id: 6, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, teamId: null, active: true },
       models: [],
     });
     renderPage('/leitung/person/neu');
@@ -50,6 +50,23 @@ describe('UserEditPage', () => {
     // Assert
     expect(await screen.findByLabelText('Neues Passwort (leer lassen = unverändert)')).toHaveValue('');
     expect(screen.queryByText('Den Namen „Anna Test“ gibt es schon.')).not.toBeInTheDocument();
+  });
+
+  it('creates a person in the chosen team', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    vi.mocked(api.createUser).mockReset().mockResolvedValue({ id: 7, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, teamId: 1, active: true });
+    vi.mocked(api.user).mockResolvedValue({ user: { id: 7, displayName: 'Clara Probe', role: 'MITARBEITER', jobTitle: null, teamId: 1, active: true }, models: [] });
+    renderPage('/leitung/person/neu');
+    await user.type(screen.getByLabelText(NAME_LABEL), 'Clara Probe');
+    await user.type(screen.getByLabelText('Startpasswort (mindestens 8 Zeichen)'), 'Startpasswort1');
+    await user.selectOptions(screen.getByLabelText('Team'), await screen.findByRole('option', { name: 'Sonnengruppe' }));
+
+    // Act
+    await user.click(screen.getByRole('button', { name: /Anlegen/ }));
+
+    // Assert
+    expect(api.createUser).toHaveBeenCalledWith(expect.objectContaining({ displayName: 'Clara Probe', teamId: 1 }));
   });
 
   it('shows the typed password after a click on "Anzeigen"', async () => {
@@ -69,7 +86,7 @@ describe('UserEditPage', () => {
   it('confirms a saved work model right below the button', async () => {
     // Arrange
     const user = userEvent.setup();
-    vi.mocked(api.user).mockResolvedValue({ user: { id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: null, active: true }, models: [] });
+    vi.mocked(api.user).mockResolvedValue({ user: { id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: null, teamId: null, active: true }, models: [] });
     vi.mocked(api.addWorkModel).mockResolvedValue([]);
     renderPage('/leitung/person/3');
     const saveButton = await screen.findByRole('button', { name: 'Arbeitszeitmodell speichern' });

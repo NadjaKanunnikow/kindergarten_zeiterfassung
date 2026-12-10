@@ -10,7 +10,7 @@ vi.mock('../src/api', () => ({
 }));
 
 vi.mock('../src/auth', () => ({
-  useCurrentUser: () => ({ id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: null, active: true }),
+  useCurrentUser: () => ({ id: 3, displayName: 'Anna Test', role: 'MITARBEITER', jobTitle: null, teamId: null, active: true }),
 }));
 
 function renderForm() {

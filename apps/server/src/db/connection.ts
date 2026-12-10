@@ -26,11 +26,20 @@ export function openDatabase(filename: string): Db {
 /** Creates missing tables and default settings. Safe to run on every start. */
 export function migrate(db: Db): void {
   db.exec(schemaSql);
+  addTeamColumn(db);
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     insertSetting.run(key, value);
   }
   syncLoginNames(db);
+}
+
+/** Older databases have no team column. CREATE TABLE IF NOT EXISTS does not add it. */
+function addTeamColumn(db: Db): void {
+  const columns = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+  if (!columns.some((column) => column.name === 'team_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL');
+  }
 }
 
 /** Older databases had a separate username. Now the name is the login name. A name used twice keeps its old username. */

@@ -11,6 +11,7 @@ import {
   isExpired,
   isWithinDeadline,
   retentionCutoff,
+  teamInputSchema,
   validateAbsenceForDay,
   validateEntryForDay,
   workModelInputSchema,
@@ -18,10 +19,13 @@ import {
 import type { Actor, Entry } from '../src/types';
 import { absence, annaModel, at, overtime, person, vz, WEEK } from './fixtures';
 
-const anna: Actor = { id: 3, role: 'MITARBEITER' };
-const ben: Actor = { id: 4, role: 'MITARBEITER' };
-const teamLead: Actor = { id: 2, role: 'TEAMLEITUNG' };
-const management: Actor = { id: 1, role: 'ADMIN' };
+const SUN_TEAM = 1;
+const MOON_TEAM = 2;
+const anna: Actor = { id: 3, role: 'MITARBEITER', teamId: SUN_TEAM };
+const ben: Actor = { id: 4, role: 'MITARBEITER', teamId: SUN_TEAM };
+const clara: Actor = { id: 5, role: 'MITARBEITER', teamId: MOON_TEAM };
+const teamLead: Actor = { id: 2, role: 'TEAMLEITUNG', teamId: SUN_TEAM };
+const management: Actor = { id: 1, role: 'ADMIN', teamId: null };
 
 describe('entry input (F08, F09)', () => {
   it('T6a: VZ ohne Dropdown → Fehler', () => {
@@ -168,6 +172,18 @@ describe('day validation', () => {
   });
 });
 
+describe('team input', () => {
+  it('requires a team name', () => {
+    // Act
+    const empty = teamInputSchema.safeParse({ name: '  ' });
+    const valid = teamInputSchema.safeParse({ name: ' Sonnengruppe ' });
+
+    // Assert
+    expect(empty.success).toBe(false);
+    expect(valid.data?.name).toBe('Sonnengruppe');
+  });
+});
+
 describe('deadline (F17, F18)', () => {
   it('T15: Frist 10.; am 05.11. Nachtrag für 28.10. 17–18 → erlaubt, Oktober +1:00', () => {
     // Arrange
@@ -204,13 +220,30 @@ describe('deadline (F17, F18)', () => {
 });
 
 describe('permissions (F05)', () => {
-  it('T18: Anna liest Ben nein; Teamleitung liest alle ja; Teamleitung ändert Annas Eintrag nein; Anna legt Mitarbeiter an nein', () => {
+  it('T18: Anna liest Ben nein; Teamleitung liest eigenes Team ja, anderes Team nein; Teamleitung ändert Annas Eintrag nein; Anna legt Mitarbeiter an nein', () => {
     // Act & Assert
-    expect(canRead(anna, ben.id)).toBe(false);
-    expect(canRead(teamLead, anna.id)).toBe(true);
-    expect(canRead(teamLead, ben.id)).toBe(true);
+    expect(canRead(anna, ben)).toBe(false);
+    expect(canRead(teamLead, anna)).toBe(true);
+    expect(canRead(teamLead, ben)).toBe(true);
+    expect(canRead(teamLead, clara)).toBe(false);
     expect(canEdit(teamLead, anna.id)).toBe(false);
     expect(canManage(anna)).toBe(false);
+  });
+
+  it('lets the management read every team and everybody read themselves', () => {
+    // Act & Assert
+    expect(canRead(management, clara)).toBe(true);
+    expect(canRead(clara, clara)).toBe(true);
+  });
+
+  it('lets a team lead without a team read only herself', () => {
+    // Arrange
+    const leadWithoutTeam: Actor = { id: 6, role: 'TEAMLEITUNG', teamId: null };
+    const personWithoutTeam: Actor = { id: 7, role: 'MITARBEITER', teamId: null };
+
+    // Act & Assert
+    expect(canRead(leadWithoutTeam, personWithoutTeam)).toBe(false);
+    expect(canRead(leadWithoutTeam, leadWithoutTeam)).toBe(true);
   });
 
   it('lets everybody edit only their own times, also the management', () => {

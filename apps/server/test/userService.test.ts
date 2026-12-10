@@ -1,8 +1,10 @@
 import { dailyTargetMinutes, findModelForDate, formatDuration } from '@kita/core';
+import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { authenticate } from '../src/auth';
 import { migrate, openDatabase } from '../src/db/connection';
 import { loadPersonData } from '../src/repo/personData';
+import { findUserById } from '../src/repo/users';
 import { addWorkModel, changeUser, createUser } from '../src/services/userService';
 import { at, createSeededDb } from './helpers';
 
@@ -75,6 +77,21 @@ describe('userService (F04)', () => {
     // Assert
     expect(authenticate(db, 'Anna Neu', 'Startpasswort1')?.id).toBe(anna.id);
     expect(authenticate(db, 'Anna Zweite', 'Startpasswort1')).toBeNull();
+  });
+
+  it('adds the team column to an old database without teams', () => {
+    // Arrange
+    const db = new Database(':memory:');
+    db.exec(`CREATE TABLE users (
+      id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, display_name TEXT NOT NULL,
+      role TEXT NOT NULL, job_title TEXT, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+    db.prepare("INSERT INTO users (username, password_hash, display_name, role) VALUES ('Anna Test', 'x', 'Anna Test', 'MITARBEITER')").run();
+
+    // Act
+    migrate(db);
+
+    // Assert
+    expect(findUserById(db, 1)?.teamId).toBeNull();
   });
 
   it('turns an old separate username into the name when the database opens', () => {

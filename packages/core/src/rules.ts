@@ -4,7 +4,7 @@ import { isWorkday } from './dailyTarget';
 import { holidayName } from './holidays';
 import { ABSENCE_LABELS, OTHER_CATEGORY, OVERTIME_CATEGORIES, VZ_CATEGORIES } from './labels';
 import { addMonths, daysInMonth, formatDateGerman, formatDuration, formatTime, isIsoDate, isoWeekday, makeIsoDate, splitIsoDate } from './time';
-import { ABSENCE_TYPES, ENTRY_KINDS, ROLES, type Actor, type Entry, type TimeSpan } from './types';
+import { ABSENCE_TYPES, ENTRY_KINDS, ROLES, type Actor, type Entry, type ReadTarget, type TimeSpan } from './types';
 
 /** Default deadline: entries of month M can be changed up to day 10 of month M+1. */
 export const DEFAULT_DEADLINE_DAY = 10;
@@ -17,9 +17,12 @@ export const DEFAULT_RETENTION_MONTHS = 24;
 
 // ---------- Permissions (F05) ----------
 
-/** True when the actor may read the times of the target user. */
-export function canRead(actor: Actor, targetUserId: number): boolean {
-  return actor.role === 'ADMIN' || actor.role === 'TEAMLEITUNG' || actor.id === targetUserId;
+/** True when the actor may read the times of the target. A team lead reads only people of the own team. */
+export function canRead(actor: Actor, target: ReadTarget): boolean {
+  if (actor.role === 'ADMIN' || actor.id === target.id) {
+    return true;
+  }
+  return actor.role === 'TEAMLEITUNG' && actor.teamId !== null && actor.teamId === target.teamId;
 }
 
 /** True when the actor may create, change or delete times of the owner. Nobody edits times of others (Q7). */
@@ -40,7 +43,7 @@ export function canManage(actor: Actor): boolean {
   return actor.role === 'ADMIN';
 }
 
-/** True when the actor may see team overviews of all employees. */
+/** True when the actor may see team overviews. A team lead sees only the own team in them. */
 export function canSeeTeam(actor: Actor): boolean {
   return actor.role === 'ADMIN' || actor.role === 'TEAMLEITUNG';
 }
@@ -158,6 +161,7 @@ export const userCreateSchema = z.object({
   displayName: displayNameSchema,
   role: z.enum(ROLES),
   jobTitle: z.string().trim().max(80).nullish(),
+  teamId: z.number().int().positive().nullish(),
   password: z.string().min(8, 'Das Passwort muss mindestens 8 Zeichen haben.').max(200),
 });
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
@@ -167,10 +171,17 @@ export const userUpdateSchema = z.object({
   displayName: displayNameSchema,
   role: z.enum(ROLES),
   jobTitle: z.string().trim().max(80).nullish(),
+  teamId: z.number().int().positive().nullish(),
   active: z.boolean(),
   password: z.string().min(8, 'Das Passwort muss mindestens 8 Zeichen haben.').max(200).nullish(),
 });
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
+
+/** Input when the management creates or renames a team. */
+export const teamInputSchema = z.object({
+  name: z.string().trim().min(1, 'Bitte einen Namen für das Team eingeben.').max(80, 'Der Name darf höchstens 80 Zeichen haben.'),
+});
+export type TeamInput = z.infer<typeof teamInputSchema>;
 
 /** Input of a company closure (F11). */
 export const closureInputSchema = z

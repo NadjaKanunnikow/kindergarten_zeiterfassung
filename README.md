@@ -60,6 +60,9 @@ Angemeldet wird mit dem Namen (Groß-/Kleinschreibung egal).
 
 Die Modelle gelten ab dem ersten Tag des Monats, in dem `npm run seed` lief.
 
+Tina, Anna und Ben sind im Team „Sonnengruppe“. Die Leitung hat kein Team und sieht alle.
+Eine Teamleitung sieht nur die Zeiten ihres eigenen Teams. Teams legt die Leitung unter „Leitung → Teams“ an.
+
 ## Sicherung (N07)
 
 Leitung → „Sicherung herunterladen“ lädt die komplette Datenbank als eine `.db`-Datei. Zum

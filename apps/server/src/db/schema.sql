@@ -1,5 +1,11 @@
 -- Kita Sonnenschein: database schema. Balances are never stored, they are always calculated.
 
+-- Teams that the management creates. Each person belongs to at most one team.
+CREATE TABLE IF NOT EXISTS teams (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
@@ -7,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('ADMIN','TEAMLEITUNG','MITARBEITER')),
   job_title TEXT,
+  team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
